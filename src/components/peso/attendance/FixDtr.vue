@@ -310,7 +310,7 @@ const weekendText = 'text-yellow-600 dark:text-yellow-400'
               <ChevronLeft class="h-3.5 w-3.5" />
               <span>Change month</span>
             </Button>
-            <p class="text-[11px] text-muted-foreground">Up to today only.</p>
+            <p class="text-[11px] text-muted-foreground">Every date of the month, upcoming days included.</p>
           </div>
 
           <div v-if="isLoadingMonth" class="flex flex-col items-center justify-center gap-2 py-12">

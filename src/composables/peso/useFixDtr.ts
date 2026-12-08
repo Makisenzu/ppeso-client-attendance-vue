@@ -100,7 +100,8 @@ export function useFixDtr() {
     const gip = selectedGip.value
     const month = selectedMonth.value
     if (!gip || month === null) return
-    const dates = getMonthDates(selectedYear.value, month, today)
+    // every date of the month, upcoming days included, so admins can fix them ahead
+    const dates = getMonthDates(selectedYear.value, month)
     if (dates.length === 0) {
       days.value = []
       return
