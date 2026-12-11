@@ -176,7 +176,7 @@ const {
         <Card class="border shadow-xs">
           <CardHeader>
             <CardTitle class="text-base">Account Details</CardTitle>
-            <CardDescription class="text-xs">Role, position, office and status are managed by an admin.</CardDescription>
+            <CardDescription v-if="summary.showDetailsNote" class="text-xs">Role, position, office and status are managed by an admin.</CardDescription>
           </CardHeader>
           <CardContent>
             <dl class="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -192,7 +192,7 @@ const {
                 <dt class="text-xs text-muted-foreground">Member Since</dt>
                 <dd class="font-mono text-sm font-medium text-foreground">{{ summary.memberSince }}</dd>
               </div>
-              <div>
+              <div v-if="summary.showLastUpdated">
                 <dt class="text-xs text-muted-foreground">Last Updated</dt>
                 <dd class="font-mono text-sm font-medium text-foreground">{{ summary.lastUpdated }}</dd>
               </div>
@@ -222,7 +222,7 @@ const {
         <Card class="border shadow-xs">
           <CardHeader>
             <CardTitle class="text-base">Personal Information</CardTitle>
-            <CardDescription class="text-xs">Your name as it prints on your DTR.</CardDescription>
+            <CardDescription v-if="summary.showDtrNameNote" class="text-xs">Your name as it prints on your DTR.</CardDescription>
           </CardHeader>
           <form @submit.prevent="saveName">
             <CardContent class="space-y-4">

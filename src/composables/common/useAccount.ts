@@ -255,6 +255,10 @@ export function useAccount() {
       office: a.officeName ? (a.officeCode ? `${a.officeName} (${a.officeCode})` : a.officeName) : 'No office assigned',
       memberSince: formatDisplayDate(a.createdAt),
       lastUpdated: formatDisplayDate(a.updatedAt, 'Never'),
+      // Supervisors' page shows neither the last-updated date, the "managed by an admin" note nor the DTR name note
+      showLastUpdated: a.role !== 'supervisor',
+      showDetailsNote: a.role !== 'supervisor',
+      showDtrNameNote: a.role !== 'supervisor',
     }
   })
 
