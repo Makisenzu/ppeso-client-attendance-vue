@@ -126,6 +126,8 @@ export function useMyAccomplishmentForm() {
   // ─── Daily entries (DOLE only) ───
   const days = ref<DayDraft[]>([])
   const dayErrors = reactive<Record<string, string>>({})
+  /** Holidays set by the admin: those days start as "Holiday" instead of "Worked" */
+  let holidayDates = new Set<string>()
 
   /** Weekday rows for the picked dates (up to today), keeping whatever was typed for days still in range */
   function rebuildDays(saved: ReportDay[] = []) {
@@ -137,7 +139,8 @@ export function useMyAccomplishmentForm() {
     }
     days.value = weekdaysBetween(periodFrom.value, minIso(periodTo.value, today)).map((date) => {
       const day = typed.get(date) ?? stored.get(date)
-      return { date, status: day?.status ?? 'Worked', entry: day?.entry ?? '' }
+      const fallback: ReportDayStatus = holidayDates.has(date) ? 'Holiday' : 'Worked'
+      return { date, status: day?.status ?? fallback, entry: day?.entry ?? '' }
     })
   }
 
@@ -248,6 +251,10 @@ export function useMyAccomplishmentForm() {
       context.value = ctx
       currentReport.value = editingId.value ? list.find((r) => r.id === editingId.value) ?? null : null
       isNotFound.value = !!editingId.value && !currentReport.value
+      // Every date the period can cover (this month, or an older report's own dates)
+      holidayDates = new Set(
+        await myAccomplishmentService.getHolidayDates(periodMin.value, periodMax.value).catch(() => []),
+      )
       const previous = list.find((r) => r.id !== editingId.value) ?? null
       loadEditor(previous)
     } catch (err) {
