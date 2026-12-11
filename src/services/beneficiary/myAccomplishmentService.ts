@@ -51,6 +51,18 @@ export const myAccomplishmentService = {
     return data ? toAccomplishmentReport(data) : null
   },
 
+  /** Holiday dates set by the admin (Holiday Calendar) between two dates, inclusive */
+  async getHolidayDates(startDate: string, endDate: string): Promise<string[]> {
+    const { data, error } = await supabase
+      .from('holidays')
+      .select('holiday_date')
+      .gte('holiday_date', startDate)
+      .lte('holiday_date', endDate)
+
+    if (error) throw new Error('Failed to load the holidays.')
+    return (data ?? []).map((row) => row.holiday_date)
+  },
+
   /** Name, funding, office and its head (from the office directory) for the form and its signatories */
   async getMyContext(): Promise<ReportAuthorContext> {
     const userId = await getMyUserId()
