@@ -36,6 +36,7 @@ const {
   avatarSrc,
   userEmail,
   isVerified,
+  showDashboard,
   isDashboard,
   operationsItems,
   isNavItemActive,
@@ -99,17 +100,20 @@ const {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>General</SidebarGroupLabel>
-          <SidebarMenuItem>
-            <SidebarMenuButton as-child :tooltip="'Dashboard'" :is-active="isDashboard">
-              <RouterLink :to="{ name: 'supervisor-dashboard' }">
-                <LayoutDashboard />
-                <span>Dashboard</span>
-              </RouterLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          <!-- TEMPORARY: hidden while SUPERVISOR_EVALUATION_ONLY is on (supervisor routes) -->
+          <template v-if="showDashboard">
+            <SidebarGroupLabel>General</SidebarGroupLabel>
+            <SidebarMenuItem>
+              <SidebarMenuButton as-child :tooltip="'Dashboard'" :is-active="isDashboard">
+                <RouterLink :to="{ name: 'supervisor-dashboard' }">
+                  <LayoutDashboard />
+                  <span>Dashboard</span>
+                </RouterLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
 
-          <div class="my-1 h-px bg-sidebar-border" />
+            <div class="my-1 h-px bg-sidebar-border" />
+          </template>
 
           <SidebarGroupLabel>Operations</SidebarGroupLabel>
           <SidebarGroupContent>
