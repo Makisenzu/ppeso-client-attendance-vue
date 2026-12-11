@@ -900,7 +900,7 @@ const {
           <DialogDescription class="text-xs">Pick an office; its chief becomes the supervisor.</DialogDescription>
         </DialogHeader>
 
-        <form class="space-y-4 py-2" novalidate @submit.prevent="supervisor.submit">
+        <form class="min-w-0 space-y-4 py-2" novalidate @submit.prevent="supervisor.submit">
           <!-- Office (its chief fills the name) -->
           <div class="space-y-1.5">
             <Label for="supervisor-office">Office <span class="text-destructive">*</span></Label>
@@ -1028,7 +1028,7 @@ const {
           </DialogDescription>
         </DialogHeader>
 
-        <form class="space-y-4 py-2" @submit.prevent="handleAddUser">
+        <form class="min-w-0 space-y-4 py-2" @submit.prevent="handleAddUser">
           <!-- Name Fields -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="space-y-1.5">
