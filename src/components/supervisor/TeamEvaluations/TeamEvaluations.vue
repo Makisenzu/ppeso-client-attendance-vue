@@ -50,7 +50,7 @@ const COLUMN_COUNT = 5
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div class="space-y-1">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl text-foreground">Evaluation</h1>
-        <p class="text-sm text-muted-foreground">Rate the performance and attitude of your GIPs for {{ periodLabel }}.</p>
+        <p class="text-sm text-muted-foreground">Rate the performance and attitude of the GIPs assigned to your office for {{ periodLabel }}.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <Badge v-if="officeLabel" variant="outline" class="gap-1.5 h-8 px-2.5 text-xs font-medium">
