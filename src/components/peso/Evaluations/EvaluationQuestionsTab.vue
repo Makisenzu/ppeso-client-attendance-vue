@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, ListChecks, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, FileSpreadsheet, ListChecks, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -62,6 +62,8 @@ const {
   closeDeleteDialog,
   onDeleteDialogOpenChange,
   confirmDelete,
+  isExporting,
+  exportQuestions,
   formatCategoryLabel,
   getQuestionStatusBadgeClass,
 } = useEvaluationQuestions()
@@ -89,6 +91,17 @@ const textareaClass =
             <Button size="sm" class="gap-1.5 text-xs cursor-pointer" @click="openCreate">
               <Plus class="h-3.5 w-3.5" />
               <span>Add Question</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              class="gap-1.5 text-xs cursor-pointer"
+              :disabled="isLoading || isExporting || stats.active === 0"
+              @click="exportQuestions"
+            >
+              <Loader2 v-if="isExporting" class="h-3.5 w-3.5 animate-spin" />
+              <FileSpreadsheet v-else class="h-3.5 w-3.5" />
+              <span>{{ isExporting ? 'Exporting...' : 'Export Evaluation Form' }}</span>
             </Button>
             <Button variant="outline" size="sm" class="gap-1.5 text-xs cursor-pointer" :disabled="isLoading" @click="fetchQuestions">
               <RefreshCw :class="['h-3.5 w-3.5', isLoading && 'animate-spin']" />

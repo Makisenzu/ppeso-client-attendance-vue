@@ -2,12 +2,15 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { evaluationService } from '@/services/peso/evaluationService'
 import type { EvaluationCategory, EvaluationQuestion, EvaluationQuestionFormData } from '@/types/common/evaluation'
 import {
+  EVALUATION_CATEGORIES,
   EVALUATION_CATEGORY_OPTIONS,
   formatCategoryLabel,
+  RATING_SCALE,
   QUESTION_MAX_LENGTH,
   sortQuestions,
 } from '@/helpers/common/evaluationHelper'
 import { getPageRange } from '@/helpers/common/paginationHelper'
+import { downloadEvaluationQuestionsXlsx } from '@/helpers/peso/evaluationQuestionExportHelper'
 import { useToastAlert } from '@/composables/common/useToastAlert'
 import type { SearchSelectOption } from '@/types/common/searchSelect'
 
@@ -296,6 +299,28 @@ export function useEvaluationQuestions() {
   const deletePreview = computed(() => recordsToDelete.value.slice(0, DELETE_PREVIEW_LIMIT))
   const deleteOverflow = computed(() => Math.max(0, recordsToDelete.value.length - DELETE_PREVIEW_LIMIT))
 
+  // ─── Export: printable evaluation form (.xlsx) of the active questions by category (search/filters ignored) ───
+  const isExporting = ref(false)
+  const exportQuestions = async () => {
+    const active = questions.value.filter((q) => q.isActive)
+    if (isExporting.value || active.length === 0) return
+    isExporting.value = true
+    try {
+      const groups = EVALUATION_CATEGORIES.map((c) => ({
+        category: c.label,
+        hint: c.hint,
+        questions: active.filter((q) => q.category === c.value).map((q) => q.question),
+      })).filter((group) => group.questions.length > 0)
+      await downloadEvaluationQuestionsXlsx(groups, [...RATING_SCALE].sort((a, b) => b.value - a.value))
+      showFeedback(`Evaluation form exported with ${active.length} ${active.length === 1 ? 'question' : 'questions'}.`)
+    } catch {
+      console.error('Failed to export the evaluation form')
+      showFeedback('Failed to export the evaluation form. Please try again.', 'error')
+    } finally {
+      isExporting.value = false
+    }
+  }
+
   // ─── Display ───
   const getQuestionStatusBadgeClass = (question: EvaluationQuestion) =>
     question.isActive ? 'bg-success/10 text-success border-success/30' : 'bg-muted text-muted-foreground border-border'
@@ -355,6 +380,8 @@ export function useEvaluationQuestions() {
     closeDeleteDialog,
     onDeleteDialogOpenChange,
     confirmDelete,
+    isExporting,
+    exportQuestions,
     formatCategoryLabel,
     getQuestionStatusBadgeClass,
   }
