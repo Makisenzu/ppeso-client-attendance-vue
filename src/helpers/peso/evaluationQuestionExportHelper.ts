@@ -194,7 +194,7 @@ const FILL_FIELDS = ['Name of Beneficiary:', 'Office Assigned:', 'Evaluation Per
 
 /**
  * The printable GIP evaluation form: office header, blank fields (name, office, period, date), each category's
- * questions with rating boxes and an average row, overall and adjectival rating, remarks and signature lines.
+ * questions with rating boxes and an average row, overall and adjectival rating, remarks and the supervisor's signature line.
  */
 function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: EvaluationRatingLabel[]) {
   const b = new SheetBuilder()
@@ -281,21 +281,16 @@ function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: Evalua
   }
   b.next()
 
-  // ─── Signatures: A–C left, D–H right ───
+  // ─── Signature: the evaluating supervisor only, in A–C (no beneficiary signatory) ───
   const split = 3
   b.put(1, split, 'Evaluated by:', S.label)
-  b.put(split + 1, LAST_COL, 'Conforme:', S.label)
   b.next(3)
   b.put(1, split, 'Signature over Printed Name', S.caption)
-  b.put(split + 1, LAST_COL, 'Signature over Printed Name', S.caption)
   b.next()
   b.put(1, split, 'Supervisor', S.captionSub)
-  b.put(split + 1, LAST_COL, 'GIP Beneficiary', S.captionSub)
   b.next(2)
   b.put(1, 1, 'Date:', S.label)
   b.put(2, split, '', S.fill)
-  b.put(split + 1, split + 1, 'Date:', S.label)
-  b.put(split + 2, LAST_COL, '', S.fill)
   b.height(20)
 
   return b.build([headStart, headEnd])
