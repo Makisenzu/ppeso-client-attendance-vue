@@ -74,6 +74,11 @@ export function useMyAccomplishmentForm() {
   const today = todayIso()
   /** New reports (or changed dates) must stay in this month — same rule as the database */
   const month = currentMonthRange(today)
+  /**
+   * TEMPORARY: until 12/15/2026 4:00 PM PHT, beneficiaries may write for future dates of this month (same window as
+   * migration 20261215000000). After that it is today again, as before.
+   */
+  const entryLimit = Date.now() < Date.parse('2026-12-15T16:00:00+08:00') ? month.to : today
 
   const editingId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
   const isNew = computed(() => !editingId.value)
@@ -111,11 +116,11 @@ export function useMyAccomplishmentForm() {
   const periodMax = computed(() =>
     currentReport.value && currentReport.value.periodEnd > month.to ? currentReport.value.periodEnd : month.to,
   )
-  const periodFromMax = computed(() => minIso(today, periodMax.value))
+  const periodFromMax = computed(() => minIso(entryLimit, periodMax.value))
   const periodError = computed(() => {
     if (!periodFrom.value || !periodTo.value) return 'Pick the dates this report covers.'
     if (periodTo.value < periodFrom.value) return 'The end date must be on or after the start date.'
-    if (periodFrom.value > today) return 'The start date cannot be after today.'
+    if (periodFrom.value > entryLimit) return 'The start date cannot be after today.'
     if (datesChanged.value && (periodFrom.value < month.from || periodTo.value > month.to))
       return `Reports can only cover dates in the current month (${formatDisplayDate(month.from)} to ${formatDisplayDate(month.to)}).`
     return ''
@@ -137,7 +142,7 @@ export function useMyAccomplishmentForm() {
       days.value = []
       return
     }
-    days.value = weekdaysBetween(periodFrom.value, minIso(periodTo.value, today)).map((date) => {
+    days.value = weekdaysBetween(periodFrom.value, minIso(periodTo.value, entryLimit)).map((date) => {
       const day = typed.get(date) ?? stored.get(date)
       const fallback: ReportDayStatus = holidayDates.has(date) ? 'Holiday' : 'Worked'
       return { date, status: day?.status ?? fallback, entry: day?.entry ?? '' }
