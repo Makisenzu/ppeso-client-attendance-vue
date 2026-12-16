@@ -57,7 +57,9 @@ export interface ApplicantFormData {
   birthdate: string
   sex: string
   civilStatus: string
+  /** A RELIGION_OPTIONS name; 'Others' means religionOther holds what was typed */
   religion: string
+  religionOther: string
   heightFt: string
   tin: string
   contactNumbers: string[]

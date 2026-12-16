@@ -4,7 +4,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import SearchSelect from '@/components/common/SearchSelect.vue'
-import { APPLICANT_CIVIL_STATUS_OPTIONS, APPLICANT_SEX_OPTIONS, SUFFIX_OPTIONS } from '@/helpers/common/applicantEntryHelper'
+import {
+  APPLICANT_CIVIL_STATUS_OPTIONS,
+  APPLICANT_SEX_OPTIONS,
+  RELIGION_OPTIONS,
+  RELIGION_OTHERS,
+  SUFFIX_OPTIONS,
+} from '@/helpers/common/applicantEntryHelper'
 import type { PublicApplicantEntryState } from '@/composables/common/usePublicApplicantEntry'
 
 /** NSRP Form 1, I. Personal Information. State from `usePublicApplicantEntry()`. */
@@ -75,7 +81,20 @@ const sectionClass = 'border-b border-border/60 pb-1 text-xs font-semibold upper
       </div>
       <div class="space-y-1.5">
         <Label for="ae-religion" class="text-xs font-medium">Religion</Label>
-        <Input id="ae-religion" v-model="form.religion" :class="inputClass" />
+        <SearchSelect
+          id="ae-religion"
+          v-model="form.religion"
+          :options="RELIGION_OPTIONS"
+          placeholder="Select religion"
+          search-placeholder="Search religion..."
+        />
+        <Input
+          v-if="form.religion === RELIGION_OTHERS"
+          v-model="form.religionOther"
+          placeholder="Specify religion"
+          aria-label="Specify religion"
+          :class="inputClass"
+        />
       </div>
       <div class="space-y-1.5">
         <Label for="ae-height" class="text-xs font-medium">Height (ft)</Label>

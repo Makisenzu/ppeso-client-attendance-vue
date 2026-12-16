@@ -18,6 +18,44 @@ import type { SearchSelectOption } from '@/types/common/searchSelect'
 const toOptions = (values: readonly string[]): SearchSelectOption[] => values.map((value) => ({ value, label: value }))
 
 export const APPLICANT_SEX_OPTIONS = toOptions(['Male', 'Female'])
+/**
+ * Same list as AGSURJOBS core.religions (supabase/seeds/001_core_religions_courses.sql there, PSA 2020 census groups),
+ * copied because this app can't read the AGSURJOBS database. "Others" asks for the religion in a text box.
+ */
+export const RELIGION_OTHERS = 'Others'
+export const RELIGION_OPTIONS = toOptions([
+  'Roman Catholic',
+  'Islam',
+  'Iglesia ni Cristo',
+  'Evangelical (Philippine Council of Evangelical Churches)',
+  'Seventh-day Adventist',
+  'Aglipay (Iglesia Filipina Independiente)',
+  'Bible Baptist Church',
+  'United Church of Christ in the Philippines (UCCP)',
+  "Jehovah's Witnesses",
+  'Church of Christ',
+  'Jesus Is Lord Church Worldwide',
+  'Born Again Christian',
+  'The Church of Jesus Christ of Latter-day Saints',
+  'Members Church of God International (MCGI)',
+  'Kingdom of Jesus Christ, The Name Above Every Name',
+  'Apostolic Catholic Church',
+  'Iglesia Evangelica Metodista en las Islas Filipinas (IEMELIF)',
+  'United Methodist Church',
+  'Lutheran Church in the Philippines',
+  'Episcopal Church in the Philippines',
+  'Convention of Philippine Baptist Churches',
+  'Assemblies of God',
+  'Foursquare Gospel Church',
+  'Other Protestant',
+  'Buddhism',
+  'Hinduism',
+  'Judaism',
+  'Indigenous / Tribal Religion',
+  'None',
+  RELIGION_OTHERS,
+])
+
 export const APPLICANT_CIVIL_STATUS_OPTIONS = toOptions(['Single', 'Married', 'Widowed', 'Separated', 'Solo Parent'])
 export const SUFFIX_OPTIONS = toOptions(['Jr.', 'Sr.', 'II', 'III', 'IV', 'V'])
 
@@ -129,6 +167,7 @@ export function emptyApplicantForm(): ApplicantFormData {
     sex: '',
     civilStatus: '',
     religion: '',
+    religionOther: '',
     heightFt: '',
     tin: '',
     contactNumbers: [''],
@@ -289,7 +328,7 @@ export function applicantFormToPayload(form: ApplicantFormData, location: Applic
     date_of_birth: form.birthdate,
     sex: form.sex,
     civil_status: form.civilStatus,
-    religion: titled(form.religion),
+    religion: form.religion === RELIGION_OTHERS ? titled(form.religionOther) : text(form.religion),
     height_ft: toNumber(form.heightFt),
     tin: text(form.tin),
     contact_numbers: list(form.contactNumbers.map(contactDigits)),
