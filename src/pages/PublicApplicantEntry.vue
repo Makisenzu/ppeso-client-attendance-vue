@@ -1,14 +1,33 @@
 <script setup lang="ts">
-import { AlertCircle, CheckCircle2, Loader2 } from '@lucide/vue'
+import { AlertCircle, Check, CheckCircle2, ChevronLeft, ChevronRight, Loader2 } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import ApplicantPersonalFields from '@/components/common/ApplicantEntry/ApplicantPersonalFields.vue'
+import ApplicantAddressFields from '@/components/common/ApplicantEntry/ApplicantAddressFields.vue'
 import ApplicantEmploymentFields from '@/components/common/ApplicantEntry/ApplicantEmploymentFields.vue'
-import ApplicantBackgroundFields from '@/components/common/ApplicantEntry/ApplicantBackgroundFields.vue'
+import ApplicantEducationFields from '@/components/common/ApplicantEntry/ApplicantEducationFields.vue'
+import ApplicantExperienceFields from '@/components/common/ApplicantEntry/ApplicantExperienceFields.vue'
 import ApplicantPreferenceFields from '@/components/common/ApplicantEntry/ApplicantPreferenceFields.vue'
 import { usePublicApplicantEntry } from '@/composables/common/usePublicApplicantEntry'
 
 const state = usePublicApplicantEntry()
-const { errors, handleSubmit, isSubmitting, errorMessage, savedThisSession, clearAll, logos, backgroundImage } = state
+const {
+  steps,
+  step,
+  furthestStep,
+  currentStep,
+  isFirstStep,
+  isLastStep,
+  goBack,
+  goToStep,
+  errors,
+  handleSubmit,
+  isSubmitting,
+  errorMessage,
+  savedThisSession,
+  clearAll,
+  logos,
+  backgroundImage,
+} = state
 </script>
 
 <template>
@@ -46,6 +65,41 @@ const { errors, handleSubmit, isSubmitting, errorMessage, savedThisSession, clea
           <p class="mt-1 text-sm text-muted-foreground">NSRP Form 1, saved to the AGSURJOBS applicant registry.</p>
         </div>
 
+        <!-- ─── Stepper ─── -->
+        <nav class="mt-6" aria-label="Form steps">
+          <ol class="hidden items-center gap-1 sm:flex">
+            <li v-for="(item, index) in steps" :key="item.key" class="flex flex-1 items-center gap-1 last:flex-none">
+              <button
+                type="button"
+                class="flex items-center gap-2 rounded-md px-1 py-1 text-xs transition-colors disabled:cursor-default"
+                :class="index === step ? 'font-semibold text-foreground' : index <= furthestStep ? 'text-foreground/80 hover:text-foreground' : 'text-muted-foreground'"
+                :disabled="index > furthestStep"
+                :aria-current="index === step ? 'step' : undefined"
+                @click="goToStep(index)"
+              >
+                <span
+                  class="flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px]"
+                  :class="index === step ? 'border-primary bg-primary text-primary-foreground' : index < furthestStep || (index < step) ? 'border-primary text-primary' : 'border-border'"
+                >
+                  <Check v-if="index < step" class="size-3.5" />
+                  <template v-else>{{ index + 1 }}</template>
+                </span>
+                <span class="whitespace-nowrap">{{ item.title }}</span>
+              </button>
+              <span v-if="index < steps.length - 1" class="h-px flex-1 bg-border" :class="index < step && 'bg-primary/60'" />
+            </li>
+          </ol>
+          <!-- Phones: one line and a bar instead of six labels -->
+          <div class="sm:hidden">
+            <p class="text-xs text-muted-foreground">
+              Step {{ step + 1 }} of {{ steps.length }} · <span class="font-semibold text-foreground">{{ currentStep.title }}</span>
+            </p>
+            <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-border">
+              <div class="h-full rounded-full bg-primary transition-all" :style="{ width: `${((step + 1) / steps.length) * 100}%` }" />
+            </div>
+          </div>
+        </nav>
+
         <form class="mt-6 space-y-8" novalidate @submit.prevent="handleSubmit">
           <div
             v-if="errorMessage"
@@ -64,22 +118,30 @@ const { errors, handleSubmit, isSubmitting, errorMessage, savedThisSession, clea
             <span>Check the highlighted fields.</span>
           </div>
 
-          <ApplicantPersonalFields :state="state" />
-          <ApplicantEmploymentFields :state="state" />
-          <ApplicantBackgroundFields :state="state" />
-          <ApplicantPreferenceFields :state="state" />
+          <ApplicantPersonalFields v-if="currentStep.key === 'personal'" :state="state" />
+          <ApplicantAddressFields v-else-if="currentStep.key === 'address'" :state="state" />
+          <ApplicantEmploymentFields v-else-if="currentStep.key === 'employment'" :state="state" />
+          <ApplicantEducationFields v-else-if="currentStep.key === 'education'" :state="state" />
+          <ApplicantExperienceFields v-else-if="currentStep.key === 'experience'" :state="state" />
+          <ApplicantPreferenceFields v-else :state="state" />
 
           <!-- ─── Actions ─── -->
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <Button type="button" variant="ghost" class="w-full sm:w-auto" :disabled="isSubmitting" @click="clearAll">Clear all</Button>
-            <div class="flex flex-col gap-1 sm:items-end">
-              <Button type="submit" class="w-full sm:w-auto sm:min-w-36" :disabled="isSubmitting">
+          <div class="flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:items-center sm:justify-between">
+            <div class="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button type="button" variant="ghost" class="w-full sm:w-auto" :disabled="isSubmitting" @click="clearAll">Clear all</Button>
+              <Button v-if="!isFirstStep" type="button" variant="outline" class="w-full sm:w-auto" :disabled="isSubmitting" @click="goBack">
+                <ChevronLeft class="size-4" /> Back
+              </Button>
+            </div>
+            <Button type="submit" class="w-full sm:w-auto sm:min-w-36" :disabled="isSubmitting">
+              <template v-if="isLastStep">
                 <Loader2 v-if="isSubmitting" class="size-4 animate-spin" />
                 {{ isSubmitting ? 'Saving...' : 'Save jobseeker' }}
-              </Button>
-              <p class="text-center text-[11px] text-muted-foreground sm:text-right">The address and encoder stay filled for the next entry.</p>
-            </div>
+              </template>
+              <template v-else>Next <ChevronRight class="size-4" /></template>
+            </Button>
           </div>
+          <p v-if="isLastStep" class="-mt-6 text-center text-[11px] text-muted-foreground sm:text-right">The address and encoder stay filled for the next entry.</p>
         </form>
 
         <!-- ─── Saved this visit ─── -->

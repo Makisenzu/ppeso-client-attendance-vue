@@ -23,6 +23,16 @@ import type { SearchSelectOption } from '@/types/common/searchSelect'
 const DEFAULT_REGION = 'Region XIII (Caraga)'
 const DEFAULT_PROVINCE = 'Agusan del Sur'
 
+/** The form in steps, so an encoder sees one short part at a time. `fields` are the errors checked before leaving it. */
+export const APPLICANT_ENTRY_STEPS = [
+  { key: 'personal', title: 'Personal', fields: ['surname', 'firstName', 'birthdate', 'sex', 'civilStatus', 'email', 'contactNumbers'] },
+  { key: 'address', title: 'Address', fields: ['location'] },
+  { key: 'employment', title: 'Employment', fields: ['employment'] },
+  { key: 'education', title: 'Education', fields: [] },
+  { key: 'experience', title: 'Work & Skills', fields: [] },
+  { key: 'preference', title: 'Preferences', fields: [] },
+] as const satisfies readonly { key: string; title: string; fields: readonly (keyof ApplicantFormErrors)[] }[]
+
 type RowList = 'education' | 'trainings' | 'eligibilities' | 'work' | 'languages'
 type ChoiceList = 'disabilities' | 'skills' | 'jobTypes' | 'referredPrograms' | 'documentsSubmitted'
 
@@ -61,6 +71,15 @@ export function usePublicApplicantEntry() {
   const errorMessage = ref('')
   /** Names saved from this browser in this visit (newest first), so the encoder can see their progress. */
   const savedThisSession = ref<string[]>([])
+
+  // ─── Steps ───
+  const steps = APPLICANT_ENTRY_STEPS
+  const step = ref(0)
+  /** Furthest step reached, so the encoder can jump back and forth among steps already filled. */
+  const furthestStep = ref(0)
+  const currentStep = computed(() => steps[step.value]!)
+  const isFirstStep = computed(() => step.value === 0)
+  const isLastStep = computed(() => step.value === steps.length - 1)
 
   const maxDate = todayIso()
   const age = computed(() => computeAge(form.value.birthdate))
@@ -122,10 +141,55 @@ export function usePublicApplicantEntry() {
     else values.push(value)
   }
 
+  /** This step's errors only, so a later step's empty fields don't block the encoder. */
+  const errorsOfStep = (index: number): ApplicantFormErrors => {
+    const all = validateApplicantForm(form.value, currentLocation())
+    const own: ApplicantFormErrors = {}
+    for (const field of steps[index]!.fields) if (all[field]) own[field] = all[field]
+    return own
+  }
+
+  const showStep = (index: number) => {
+    step.value = index
+    furthestStep.value = Math.max(furthestStep.value, index)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const goNext = () => {
+    errors.value = errorsOfStep(step.value)
+    if (Object.keys(errors.value).length > 0 || isLastStep.value) return
+    showStep(step.value + 1)
+  }
+
+  const goBack = () => {
+    if (isFirstStep.value) return
+    errors.value = {}
+    showStep(step.value - 1)
+  }
+
+  /** Stepper click: back freely; forward only to steps already reached, stopping at the first step with errors. */
+  const goToStep = (index: number) => {
+    if (index === step.value || index > furthestStep.value) return
+    if (index > step.value) {
+      for (let i = step.value; i < index; i++) {
+        const own = errorsOfStep(i)
+        if (Object.keys(own).length > 0) {
+          errors.value = own
+          if (i !== step.value) showStep(i)
+          return
+        }
+      }
+    }
+    errors.value = {}
+    showStep(index)
+  }
+
   /** Clears the form. `keepArea` keeps the address area, village and assessor for the next jobseeker. */
   const reset = (keepArea: boolean) => {
     errors.value = {}
     errorMessage.value = ''
+    step.value = 0
+    furthestStep.value = 0
     if (keepArea) {
       const kept = form.value
       form.value = { ...emptyApplicantForm(), village: kept.village, assessedBy: kept.assessedBy }
@@ -139,9 +203,16 @@ export function usePublicApplicantEntry() {
 
   const handleSubmit = async () => {
     if (isSubmitting.value) return
+    // Enter (or the main button) on any step but the last moves on to the next step.
+    if (!isLastStep.value) return goNext()
     const location = currentLocation()
-    errors.value = validateApplicantForm(form.value, location)
-    if (Object.keys(errors.value).length > 0 || !location) return
+    const all = validateApplicantForm(form.value, location)
+    const badStep = steps.findIndex((s) => s.fields.some((field) => all[field]))
+    if (badStep >= 0 || !location) {
+      errors.value = errorsOfStep(Math.max(badStep, 0))
+      showStep(Math.max(badStep, 0))
+      return
+    }
 
     isSubmitting.value = true
     errorMessage.value = ''
@@ -162,6 +233,15 @@ export function usePublicApplicantEntry() {
   onMounted(() => reset(false))
 
   return {
+    steps,
+    step,
+    furthestStep,
+    currentStep,
+    isFirstStep,
+    isLastStep,
+    goNext,
+    goBack,
+    goToStep,
     form,
     errors,
     age,
