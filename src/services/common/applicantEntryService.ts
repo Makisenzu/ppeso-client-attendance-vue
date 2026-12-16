@@ -1,6 +1,6 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from '@/services/supabase'
-import type { ApplicantPayload } from '@/types/common/applicantEntry'
+import type { ApplicantInsert } from '@/types/agsurjobs/applicantEntry'
 
 /**
  * Public Applicant Entry (/applicant-entry). Sends one NSRP Form 1 to the `applicant-entry` Edge Function, which
@@ -8,7 +8,7 @@ import type { ApplicantPayload } from '@/types/common/applicantEntry'
  * Nothing is read back (RA 10173 — PRIVACY.md).
  */
 export const applicantEntryService = {
-  async submit(applicant: ApplicantPayload): Promise<void> {
+  async submit(applicant: ApplicantInsert): Promise<void> {
     const { error } = await supabase.functions.invoke('applicant-entry', { body: { applicant } })
     if (!error) return
     // The function answers { error } with a message that is safe to show (validation, duplicate, unavailable).
