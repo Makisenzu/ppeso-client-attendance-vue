@@ -8,6 +8,19 @@ export interface EvaluationQuestionExportGroup {
   questions: string[]
 }
 
+/** A PNG logo for the form header, with its pixel size (for the aspect ratio). */
+export interface EvaluationFormLogo {
+  data: ArrayBuffer
+  width: number
+  height: number
+}
+
+/** The header logos: the province's seal top-left, the PESO logo top-right. */
+export interface EvaluationFormLogos {
+  left?: EvaluationFormLogo
+  right?: EvaluationFormLogo
+}
+
 /** One rating column of the form (shown highest first, as on Civil Service rating forms). */
 export interface EvaluationRatingLabel {
   value: number
@@ -146,8 +159,11 @@ class SheetBuilder {
     this.row += skip
   }
 
-  /** The worksheet part, the print area (rows used) and the rows to repeat on every printed page. */
-  build(repeatRows: [number, number]) {
+  /**
+   * The worksheet part, the print area (rows used) and the rows to repeat on every printed page.
+   * `withDrawing` links the sheet to `xl/drawings/drawing1.xml` (relationship `rId1`) for the header logos.
+   */
+  build(repeatRows: [number, number], withDrawing = false) {
     const lastRow = Math.max(...this.rows.keys())
     const sheetData = [...this.rows.entries()]
       .sort(([a], [b]) => a - b)
@@ -179,6 +195,7 @@ class SheetBuilder {
 <pageMargins left="0.5" right="0.5" top="0.5" bottom="0.6" header="0.3" footer="0.3"/>\
 <pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>\
 <headerFooter><oddFooter>&amp;R&amp;8Page &amp;P of &amp;N</oddFooter></headerFooter>\
+${withDrawing ? '<drawing r:id="rId1"/>' : ''}\
 </worksheet>`
     const sheetRef = `'${SHEET_NAME}'`
     return {
@@ -196,7 +213,7 @@ const FILL_FIELDS = ['Name of Beneficiary:', 'Office Assigned:', 'Evaluation Per
  * The printable GIP evaluation form: office header, blank fields (name, office, period, date), each category's
  * questions with rating boxes and an average row, overall and adjectival rating, remarks and the supervisor's signature line.
  */
-function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: EvaluationRatingLabel[]) {
+function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: EvaluationRatingLabel[], withLogos = false) {
   const b = new SheetBuilder()
   const firstRatingCol = LAST_COL - ratings.length + 1
   const lastTextCol = firstRatingCol - 1
@@ -241,12 +258,17 @@ function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: Evalua
 
   // ─── Questions table (its two header rows repeat on every printed page) ───
   const headStart = b.row
+  // "Criteria" spans B–C over both rows: style each cell one by one so the only merge is the two-row one below
+  // (a per-row B:C merge inside it overlaps, and Excel then repairs the file and drops every merge).
+  const criteriaCells = (text: string) => {
+    for (let c = 2; c <= lastTextCol; c++) b.put(c, c, c === 2 ? text : '', S.th)
+  }
   b.put(1, 1, 'No.', S.th)
-  b.put(2, lastTextCol, 'Criteria', S.th)
+  criteriaCells('Criteria')
   b.put(firstRatingCol, LAST_COL, 'Rating', S.th)
   b.next()
   b.put(1, 1, '', S.th)
-  b.put(2, lastTextCol, '', S.th)
+  criteriaCells('')
   ratings.forEach((r, i) => b.put(firstRatingCol + i, firstRatingCol + i, `${r.value}\n${r.label}`, S.th))
   b.height(42)
   const headEnd = b.row
@@ -293,13 +315,83 @@ function buildFormSheet(groups: EvaluationQuestionExportGroup[], ratings: Evalua
   b.put(2, split, '', S.fill)
   b.height(20)
 
-  return b.build([headStart, headEnd])
+  return b.build([headStart, headEnd], withLogos)
 }
+
+// ─── Header logos (drawing part) ────────────────────────────────────────────
+
+const EMU_PER_PX = 9525
+const EMU_PER_PT = 12700
+/** The logos sit in the four header rows (3 text rows + 1 blank, 15 pt each), 54 pt tall with a 3 pt top gap. */
+const LOGO_HEIGHT_EMU = 54 * EMU_PER_PT
+const LOGO_TOP_EMU = 3 * EMU_PER_PT
+
+/** Excel's on-screen pixel width of a column `width` characters wide (Calibri 11, 7 px per character). */
+const colWidthPx = (width: number) => Math.trunc(((width * 7 + 5) / 7) * 256) / 256 * 7
+
+/** One picture anchored at a cell (0-based column/row) with an offset, sized to `LOGO_HEIGHT_EMU` tall. */
+function logoAnchor(id: number, col: number, colOffEmu: number, widthEmu: number): string {
+  return `<xdr:oneCellAnchor>\
+<xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>${Math.round(colOffEmu)}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${LOGO_TOP_EMU}</xdr:rowOff></xdr:from>\
+<xdr:ext cx="${Math.round(widthEmu)}" cy="${LOGO_HEIGHT_EMU}"/>\
+<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${id + 1}" name="Logo ${id}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>\
+<xdr:blipFill><a:blip r:embed="rId${id}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>\
+<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${Math.round(widthEmu)}" cy="${LOGO_HEIGHT_EMU}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr>\
+</xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`
+}
+
+/**
+ * Distance (px) from the sheet's centre to each logo's inner edge: half the widest header line ("PROVINCIAL PUBLIC
+ * EMPLOYMENT SERVICE OFFICE", bold 11 pt ≈ 315 px) plus a small gap, so the logos flank the centred header text.
+ */
+const LOGO_INNER_EDGE_PX = 175
+
+/** The 0-based column holding pixel `x` (from the sheet's left edge) and the offset into it, in EMU. */
+function cellAtPx(x: number): { col: number; offEmu: number } {
+  let left = 0
+  for (let c = 0; c < LAST_COL; c++) {
+    const width = colWidthPx(COL_WIDTHS[c]!)
+    if (x < left + width || c === LAST_COL - 1) return { col: c, offEmu: Math.max(0, x - left) * EMU_PER_PX }
+    left += width
+  }
+  return { col: 0, offEmu: 0 }
+}
+
+/** The drawing part and its relationships: `left` and `right` on either side of the centred header text. */
+function logoDrawing(logos: { left?: EvaluationFormLogo; right?: EvaluationFormLogo }) {
+  const pictures: { anchor: string; target: string }[] = []
+  const widthPx = (logo: EvaluationFormLogo) => (LOGO_HEIGHT_EMU * logo.width) / logo.height / EMU_PER_PX
+  const centre = COL_WIDTHS.reduce((sum, w) => sum + colWidthPx(w), 0) / 2
+  const place = (logo: EvaluationFormLogo, x: number, target: string) => {
+    const id = pictures.length + 1
+    const { col, offEmu } = cellAtPx(Math.max(0, x))
+    pictures.push({ anchor: logoAnchor(id, col, offEmu, widthPx(logo) * EMU_PER_PX), target })
+  }
+  if (logos.left) place(logos.left, centre - LOGO_INNER_EDGE_PX - widthPx(logos.left), 'logo-left.png')
+  if (logos.right) place(logos.right, centre + LOGO_INNER_EDGE_PX, 'logo-right.png')
+  const drawing = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">\
+${pictures.map((p) => p.anchor).join('')}</xdr:wsDr>`
+  const rels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\
+${pictures.map((p, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${p.target}"/>`).join('')}\
+</Relationships>`
+  return { drawing, rels }
+}
+
+const SHEET_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`
 
 // ─── Package parts ──────────────────────────────────────────────────────────
 
-const CONTENT_TYPES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`
+function contentTypes(withLogos: boolean): string {
+  const png = withLogos ? '<Default Extension="png" ContentType="image/png"/>' : ''
+  const drawing = withLogos
+    ? '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
+    : ''
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${png}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${drawing}</Types>`
+}
 
 const ROOT_RELS = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`
@@ -317,21 +409,49 @@ function workbookXml(printArea: string, printTitles: string): string {
 </definedNames></workbook>`
 }
 
-/** The printable evaluation form (.xlsx) for the given categories, questions and rating columns. */
+/**
+ * The printable evaluation form (.xlsx) for the given categories, questions and rating columns, with the header
+ * logos when given (Agusan del Sur top-left, PESO top-right).
+ */
 export async function buildEvaluationQuestionsXlsx(
   groups: EvaluationQuestionExportGroup[],
   ratings: EvaluationRatingLabel[],
+  logos: EvaluationFormLogos = {},
 ): Promise<Blob> {
   const { default: JSZip } = await import('jszip')
-  const { sheet, printArea, printTitles } = buildFormSheet(groups, ratings)
+  const withLogos = Boolean(logos.left || logos.right)
+  const { sheet, printArea, printTitles } = buildFormSheet(groups, ratings, withLogos)
   const zip = new JSZip()
-  zip.file('[Content_Types].xml', CONTENT_TYPES)
+  zip.file('[Content_Types].xml', contentTypes(withLogos))
   zip.file('_rels/.rels', ROOT_RELS)
   zip.file('xl/workbook.xml', workbookXml(printArea, printTitles))
   zip.file('xl/_rels/workbook.xml.rels', WORKBOOK_RELS)
   zip.file('xl/styles.xml', STYLES)
   zip.file('xl/worksheets/sheet1.xml', sheet)
+  if (withLogos) {
+    const { drawing, rels } = logoDrawing(logos)
+    zip.file('xl/worksheets/_rels/sheet1.xml.rels', SHEET_RELS)
+    zip.file('xl/drawings/drawing1.xml', drawing)
+    zip.file('xl/drawings/_rels/drawing1.xml.rels', rels)
+    if (logos.left) zip.file('xl/media/logo-left.png', logos.left.data)
+    if (logos.right) zip.file('xl/media/logo-right.png', logos.right.data)
+  }
   return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: XLSX_MIME })
+}
+
+/** Fetches a PNG from the app's public folder with its pixel size; `undefined` if it can't be loaded. */
+async function loadLogo(path: string): Promise<EvaluationFormLogo | undefined> {
+  try {
+    const response = await fetch(path)
+    if (!response.ok) return undefined
+    const data = await response.arrayBuffer()
+    const bitmap = await createImageBitmap(new Blob([data], { type: 'image/png' }))
+    const logo = { data, width: bitmap.width, height: bitmap.height }
+    bitmap.close()
+    return logo
+  } catch {
+    return undefined
+  }
 }
 
 /** `GIP-Evaluation-Form-2026-12-11.xlsx` (ISO date in file names, DESIGN.md §3.1). */
@@ -340,12 +460,13 @@ export function evaluationQuestionsFileName(today: Date = new Date()): string {
   return `GIP-Evaluation-Form-${iso}.xlsx`
 }
 
-/** Builds the printable evaluation form and downloads it. */
+/** Builds the printable evaluation form (with the header logos, when they load) and downloads it. */
 export async function downloadEvaluationQuestionsXlsx(
   groups: EvaluationQuestionExportGroup[],
   ratings: EvaluationRatingLabel[],
 ): Promise<void> {
-  const blob = await buildEvaluationQuestionsXlsx(groups, ratings)
+  const [left, right] = await Promise.all([loadLogo('/agsur.png'), loadLogo('/pesologo.png')])
+  const blob = await buildEvaluationQuestionsXlsx(groups, ratings, { left, right })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url

@@ -198,6 +198,14 @@ admins pass.
 >    birthdate → `23505`). **No rate limit** — removed at the user's request 11/26/2026 (migration `20261126000200`)
 >    so staff can encode in bulk; anyone with the link can add rows (never read them). Rows it adds have
 >    `source = 'public_form'` and no `created_by`. Verified: anon can't read `core.annex_d_entries` (HTTP 401).
+>    `/applicant-entry` (public NSRP Form 1 page for PESO staff encoding jobseekers, approved by the user
+>    12/16/2026): no grant to anon at all. The page calls the `applicant-entry` Edge Function (deployed with
+>    `--no-verify-jwt`), which validates every field and adds the row to the **AGSURJOBS** applicant registry
+>    (`applicants.applicants`) through the AGSURJOBS API. The API key is the function's secret
+>    `AGSURJOBS_API_KEY` (GET + POST on `applicants.applicants` only) and never reaches the browser. Insert only:
+>    the function returns `{ ok }` or an error, never an applicant; it refuses a person already in the registry
+>    (same surname, first name and birthdate). No rate limit, like `/data-entry`: anyone with the link can add
+>    jobseekers (never read them).
 > 5. **NEVER grant `TRUNCATE`, `TRIGGER` or `REFERENCES`** to `authenticated` (TRUNCATE ignores RLS).
 > 6. **Test every policy change with a non-admin user** (impersonation snippet in DATABASE.md §9).
 > 7. **Profiles are created only by the `on_auth_user_created` trigger**, and it must never read `role` from metadata.

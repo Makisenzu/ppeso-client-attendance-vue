@@ -37,6 +37,14 @@ export const loginRoutes: RouteRecordRaw[] = [
         component: () => import('@/pages/PublicDataEntry.vue'),
         meta: { title: 'TUPAD Data Entry', forceDark: true },
       },
+      {
+        // Public NSRP Form 1 entry for PESO staff: no auth, several encoders at once. Submit only, through the
+        // `applicant-entry` Edge Function into the AGSURJOBS applicant registry (SECURITY.md §4 rule 4 exception).
+        path: 'applicant-entry',
+        name: 'public-applicant-entry',
+        component: () => import('@/pages/PublicApplicantEntry.vue'),
+        meta: { title: 'Jobseeker Registration', forceDark: true },
+      },
     ],
   },
   // No public signup: accounts are created by admins. Unknown paths (e.g. /signup) go to /login,
