@@ -23,7 +23,8 @@ const {
   isLoadingBarangays,
 } = props.state
 
-const inputClass = 'h-9 text-base md:text-xs'
+/** Typed text shows in capitals (saved in title case: applicantFormToPayload) */
+const inputClass = 'h-9 text-base uppercase placeholder:normal-case md:text-xs'
 const sectionClass = 'border-b border-border/60 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground'
 </script>
 

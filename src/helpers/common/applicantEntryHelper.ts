@@ -194,12 +194,41 @@ export function validateApplicantForm(form: ApplicantFormData, location: Applica
 // ─── Form → applicants.applicants row ───
 
 const text = (value: string) => value.trim() || null
+
+/** Kept in capitals by titleCase: Roman numerals and the abbreviations encoders write on NSRP forms. */
+const KEEP_UPPER = new Set([
+  'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
+  'NC', 'TESDA', 'PESO', 'DOLE', 'DSWD', 'OFW', 'PWD', 'LGU', 'CSC', 'PRC', 'LET', 'CPA', 'TIN', 'ID',
+  'BS', 'AB', 'BSED', 'BEED', 'BSIT', 'BSBA', 'BSA', 'BSN', 'BSCS', 'BSCRIM', 'SHS', 'JHS', 'ALS',
+  'STEM', 'ABM', 'HUMSS', 'TVL', 'GAS', 'ICT', 'CSS', 'SMAW', 'HRM', 'IT', 'HR',
+  'USA', 'UAE', 'UK', 'KSA', 'NCR', 'BARMM',
+])
+
+/**
+ * Entries are typed in capitals (the inputs show uppercase); the registry stores them with a capital first letter:
+ * "RIVERA" → "Rivera", "DELA CRUZ-SANTOS" → "Dela Cruz-Santos", "O'BRIEN" → "O'Brien", "NC II" stays "NC II".
+ */
+export function titleCase(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .replace(/[\p{L}\p{N}]+/gu, (word, offset: number, whole: string) => {
+      if (KEEP_UPPER.has(word.toUpperCase())) return word.toUpperCase()
+      // After an apostrophe only a name prefix gets a capital (O'Brien), never a possessive (Juan's)
+      if (whole[offset - 1] === "'" && !/(^|[\s(\-/])\p{L}$/u.test(whole.slice(0, offset - 1))) return word
+      return word.charAt(0).toUpperCase() + word.slice(1)
+    })
+}
+
+/** Free text for the registry: title case, or null when empty */
+const titled = (value: string) => titleCase(value) || null
 const list = (values: string[]) => {
   const clean = [...new Set(values.map((v) => v.trim()).filter(Boolean))]
   return clean.length ? clean : null
 }
 /** "Teacher, Nurse" or one per line → ['Teacher', 'Nurse'] */
-const splitList = (value: string) => list(value.split(/[\n,]/))
+const splitList = (value: string, format: (item: string) => string = (item) => item) => list(value.split(/[\n,]/).map(format))
 const toNumber = (value: string) => {
   const n = Number(value)
   return value.trim() && Number.isFinite(n) ? n : null
@@ -213,60 +242,62 @@ export function applicantFormToPayload(form: ApplicantFormData, location: Applic
     .filter((e) => e.school.trim() || e.course.trim())
     .map((e) => ({
       level: e.level.trim() || 'Education',
-      school: e.school.trim(),
-      course: e.course.trim() || 'N/A',
+      school: titleCase(e.school),
+      course: titleCase(e.course) || 'N/A',
       year_graduated: e.year_graduated.trim(),
-      awards: e.awards.trim(),
-      undergraduate_level_reached: e.undergraduate_level_reached.trim(),
+      awards: titleCase(e.awards),
+      undergraduate_level_reached: titleCase(e.undergraduate_level_reached),
     }))
   const trainings = form.trainings
     .filter((t) => t.course_training_title.trim())
     .map((t) => ({
-      course_training_title: t.course_training_title.trim(),
-      duration: t.duration.trim(),
-      training_institution: t.training_institution.trim(),
-      skills_acquired: t.skills_acquired.trim(),
-      certificates_received: t.certificates_received.trim(),
+      course_training_title: titleCase(t.course_training_title),
+      duration: titleCase(t.duration),
+      training_institution: titleCase(t.training_institution),
+      skills_acquired: titleCase(t.skills_acquired),
+      certificates_received: titleCase(t.certificates_received),
     }))
   const eligibilities = form.eligibilities
     .filter((e) => e.eligibility_title.trim())
     .map((e) => ({
-      eligibility_title: e.eligibility_title.trim(),
+      eligibility_title: titleCase(e.eligibility_title),
       rating: e.rating.trim(),
       date_of_examination: e.date_of_examination,
-      place_of_examination: e.place_of_examination.trim(),
+      place_of_examination: titleCase(e.place_of_examination),
     }))
   const work = form.work
     .filter((w) => w.company_name.trim() || w.position.trim())
     .map((w) => ({
-      company_name: w.company_name.trim(),
-      address: w.address.trim(),
-      position: w.position.trim() || 'Staff',
-      job_title: w.position.trim() || 'Staff',
+      company_name: titleCase(w.company_name),
+      address: titleCase(w.address),
+      position: titleCase(w.position) || 'Staff',
+      job_title: titleCase(w.position) || 'Staff',
       inclusive_dates: w.inclusive_dates.trim() || 'N/A',
       number_of_months: toNumber(w.number_of_months),
       monthly_salary: toNumber(w.monthly_salary),
       status_of_appointment: w.status_of_appointment || 'Permanent',
     }))
-  const languages = form.languages.filter((l) => l.language.trim() && LANGUAGE_ABILITIES.some((a) => l[a]))
+  const languages = form.languages
+    .filter((l) => l.language.trim() && LANGUAGE_ABILITIES.some((a) => l[a]))
+    .map((l) => ({ ...l, language: titleCase(l.language) }))
 
   return {
-    first_name: form.firstName.trim(),
-    middle_name: text(form.middleName),
-    surname: form.surname.trim(),
+    first_name: titleCase(form.firstName),
+    middle_name: titled(form.middleName),
+    surname: titleCase(form.surname),
     suffix: text(form.suffix),
     date_of_birth: form.birthdate,
     sex: form.sex,
     civil_status: form.civilStatus,
-    religion: text(form.religion),
+    religion: titled(form.religion),
     height_ft: toNumber(form.heightFt),
     tin: text(form.tin),
     contact_numbers: list(form.contactNumbers.map(contactDigits)),
-    email: text(form.email),
+    email: text(form.email.toLowerCase()),
     address: {
-      houseNumber: form.houseNumber.trim() || undefined,
-      street: form.street.trim() || undefined,
-      village: form.village.trim() || undefined,
+      houseNumber: titleCase(form.houseNumber) || undefined,
+      street: titleCase(form.street) || undefined,
+      village: titleCase(form.village) || undefined,
       barangay: location.barangay,
       municipality: location.municipality,
       province: location.province,
@@ -277,16 +308,16 @@ export function applicantFormToPayload(form: ApplicantFormData, location: Applic
     employment_type: form.employment === 'Self-Employed' ? 'Self-employed' : form.employment === 'Employed' ? form.employmentType : null,
     unemployed_reason: form.employment === 'Unemployed' ? text(form.unemployedReason) : null,
     months_looking_for_work: form.employment === 'Unemployed' ? toNumber(form.monthsLookingForWork) : null,
-    self_employed_type: selfEmployed ? text(form.selfEmployedType) : null,
+    self_employed_type: selfEmployed ? titled(form.selfEmployedType) : null,
     is_4ps_beneficiary: form.is4ps,
     household_id_4ps: form.is4ps ? text(form.householdId4ps) : null,
     has_disability: form.hasDisability,
     disabilities: form.hasDisability ? list(form.disabilities) : null,
-    disability_others: form.hasDisability ? text(form.disabilityOthers) : null,
+    disability_others: form.hasDisability ? titled(form.disabilityOthers) : null,
     is_ofw: form.isOfw,
-    ofw_country: form.isOfw ? text(form.ofwCountry) : null,
+    ofw_country: form.isOfw ? titled(form.ofwCountry) : null,
     is_former_ofw: form.isFormerOfw,
-    former_ofw_country: form.isFormerOfw ? text(form.formerOfwCountry) : null,
+    former_ofw_country: form.isFormerOfw ? titled(form.formerOfwCountry) : null,
     former_ofw_return_date: form.isFormerOfw && form.formerOfwReturnDate ? form.formerOfwReturnDate : null,
     currently_in_school: form.currentlyInSchool,
     educational_background: education.length ? education : null,
@@ -295,21 +326,21 @@ export function applicantFormToPayload(form: ApplicantFormData, location: Applic
     work_experiences: work.length ? work : null,
     language_proficiencies: languages.length ? languages : null,
     other_skills: list(form.skills),
-    other_skills_specified: text(form.otherSkills),
-    preferred_occupations: splitList(form.preferredOccupations),
-    preferred_local_locations: splitList(form.preferredLocalLocations),
-    preferred_overseas_locations: splitList(form.preferredOverseasLocations),
+    other_skills_specified: titled(form.otherSkills),
+    preferred_occupations: splitList(form.preferredOccupations, titleCase),
+    preferred_local_locations: splitList(form.preferredLocalLocations, titleCase),
+    preferred_overseas_locations: splitList(form.preferredOverseasLocations, titleCase),
     job_type_preference: list(form.jobTypes),
     referred_programs: list(form.referredPrograms),
     documents_submitted: list(form.documentsSubmitted),
-    assessed_by_name: text(form.assessedBy),
+    assessed_by_name: titled(form.assessedBy),
     assessment_date: todayIso(),
   }
 }
 
-/** "DELA CRUZ, Juan P. Jr." for the saved-this-visit list */
+/** "Dela Cruz, Juan P. Jr." for the saved-this-visit list, as the registry stores it */
 export function formatApplicantName(form: Pick<ApplicantFormData, 'surname' | 'firstName' | 'middleName' | 'suffix'>): string {
-  const middle = form.middleName.trim() ? ` ${form.middleName.trim().charAt(0)}.` : ''
+  const middle = form.middleName.trim() ? ` ${form.middleName.trim().charAt(0).toUpperCase()}.` : ''
   const suffix = form.suffix.trim() ? ` ${form.suffix.trim()}` : ''
-  return `${form.surname.trim()}, ${form.firstName.trim()}${middle}${suffix}`
+  return `${titleCase(form.surname)}, ${titleCase(form.firstName)}${middle}${suffix}`
 }

@@ -20,7 +20,8 @@ const {
   removeContactNumber,
 } = props.state
 
-const inputClass = 'h-9 text-base md:text-xs'
+/** Typed text shows in capitals (saved in title case: applicantFormToPayload) */
+const inputClass = 'h-9 text-base uppercase placeholder:normal-case md:text-xs'
 const invalidClass = 'border-destructive focus-visible:ring-destructive'
 const sectionClass = 'border-b border-border/60 pb-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground'
 </script>
@@ -86,7 +87,7 @@ const sectionClass = 'border-b border-border/60 pb-1 text-xs font-semibold upper
       </div>
       <div class="space-y-1.5 sm:col-span-2">
         <Label for="ae-email" class="text-xs font-medium">Email</Label>
-        <Input id="ae-email" v-model="form.email" type="email" :class="[inputClass, errors.email && invalidClass]" />
+        <Input id="ae-email" v-model="form.email" type="email" :class="[inputClass, 'normal-case', errors.email && invalidClass]" />
         <p v-if="errors.email" class="text-[11px] text-destructive">{{ errors.email }}</p>
       </div>
       <div class="space-y-1.5 sm:col-span-2">
