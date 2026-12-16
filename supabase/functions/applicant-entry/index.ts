@@ -2,8 +2,8 @@
 // Supabase Edge Function: applicant-entry
 // Description: The public /applicant-entry page (PESO staff, no sign-in) adds one jobseeker's NSRP Form 1 to the
 //              AGSURJOBS applicant registry (applicants.applicants) through the AGSURJOBS API:
-//                GET  {AGSURJOBS_API_URL}/applicants/applicants?date_of_birth=…   look for the same person
-//                POST {AGSURJOBS_API_URL}/applicants/applicants                    add the row
+//                POST {AGSURJOBS_API_URL}/applicants/register   add the row unless the same person is already there
+//                                                               (one call, AGSURJOBS migration 178)
 //              It also serves the form's pick lists, read live from the AGSURJOBS tables:
 //                GET  {AGSURJOBS_API_URL}/core/{religions,courses,eligibilities,skills,skill_aliases}
 //              The API key never reaches the browser. Insert only: nothing about any applicant is sent back.
@@ -30,6 +30,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  // The browser asks before each cross-site POST; remembering the answer for a day saves that round trip per save
+  'Access-Control-Max-Age': '86400',
 }
 
 class HttpError extends Error {
@@ -202,25 +204,48 @@ async function apiError(response: Response): Promise<HttpError> {
     : new HttpError(400, message ? `AGSURJOBS refused the entry: ${message}` : 'AGSURJOBS refused the entry.')
 }
 
-/** Refuses a person already in the registry: same surname, first name and birthdate (and middle name when both have one) */
-async function assertNotRegistered(row: Row) {
+const duplicateError = (row: Row) =>
+  new HttpError(409, `${row.first_name} ${row.surname}, born ${row.date_of_birth}, is already in the applicant registry.`)
+
+/** True when AGSURJOBS doesn't have the register route yet (migration 178 not run, or public-api not redeployed) */
+async function registerMissing(response: Response): Promise<boolean> {
+  if (response.status === 404 || response.status === 405) return true
+  if (response.status !== 400) return false
+  const body = await response.clone().json().catch(() => null)
+  return typeof body?.error === 'string' && body.error.includes('api_register_applicant')
+}
+
+/**
+ * Adds the applicant unless the same person (date of birth, surname, first name, middle name when both have one) is
+ * already in the registry: one AGSURJOBS call that checks and inserts under a lock.
+ */
+async function register(row: Row) {
+  const response = await callApi('/applicants/register', { method: 'POST', body: JSON.stringify(row) })
+  if (response.status === 409) throw duplicateError(row)
+  if (response.ok) return
+  if (await registerMissing(response)) return registerTwoCalls(row)
+  throw await apiError(response)
+}
+
+/** Until AGSURJOBS has /applicants/register: look up the applicants born that day, then add the row */
+async function registerTwoCalls(row: Row) {
   const query = new URLSearchParams({
     date_of_birth: String(row.date_of_birth),
     select: 'id,surname,first_name,middle_name',
     limit: '1000',
   })
-  const response = await callApi(`/applicants/applicants?${query}`)
-  if (!response.ok) throw await apiError(response)
-  const { data } = (await response.json()) as { data: Row[] }
+  const found = await callApi(`/applicants/applicants?${query}`)
+  if (!found.ok) throw await apiError(found)
+  const { data } = (await found.json()) as { data: Row[] }
   const duplicate = (data ?? []).some(
     (other) =>
       nameKey(other.surname) === nameKey(row.surname) &&
       nameKey(other.first_name) === nameKey(row.first_name) &&
       (!other.middle_name || !row.middle_name || nameKey(other.middle_name) === nameKey(row.middle_name))
   )
-  if (duplicate) {
-    throw new HttpError(409, `${row.first_name} ${row.surname}, born ${row.date_of_birth}, is already in the applicant registry.`)
-  }
+  if (duplicate) throw duplicateError(row)
+  const inserted = await callApi('/applicants/applicants', { method: 'POST', body: JSON.stringify(row) })
+  if (!inserted.ok) throw await apiError(inserted)
 }
 
 // ─── Pick lists (GET) ───
@@ -312,10 +337,7 @@ Deno.serve(async (req: Request) => {
     }
 
     const row = validate(body.applicant)
-    await assertNotRegistered(row)
-
-    const response = await callApi('/applicants/applicants', { method: 'POST', body: JSON.stringify(row) })
-    if (!response.ok) throw await apiError(response)
+    await register(row)
     return json({ ok: true }, 201)
   } catch (error) {
     if (error instanceof HttpError) return json({ error: error.message }, error.status)
