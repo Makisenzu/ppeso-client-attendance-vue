@@ -198,11 +198,12 @@ admins pass.
 >    birthdate → `23505`). **No rate limit** — removed at the user's request 11/26/2026 (migration `20261126000200`)
 >    so staff can encode in bulk; anyone with the link can add rows (never read them). Rows it adds have
 >    `source = 'public_form'` and no `created_by`. Verified: anon can't read `core.annex_d_entries` (HTTP 401).
->    `/applicant-entry` (public NSRP Form 1 page for PESO staff encoding jobseekers, approved by the user
->    12/16/2026): no grant to anon at all. The page calls the `applicant-entry` Edge Function (deployed with
+>    `/applicant-entry` (public NSRP Form 1 page for PESO staff encoding jobseekers, a copy of the AGSURJOBS New
+>    Applicant Entry form, approved by the user 12/16/2026): no grant to anon at all. Its pick lists come from the same
+>    function (GET: religions, courses, eligibilities, skills, read live through the same key); it never links a row to a user account (`profile_id` is not sent). The page calls the `applicant-entry` Edge Function (deployed with
 >    `--no-verify-jwt`), which validates every field and adds the row to the **AGSURJOBS** applicant registry
 >    (`applicants.applicants`) through the AGSURJOBS API. The API key is the function's secret
->    `AGSURJOBS_API_KEY` (GET + POST on `applicants.applicants` only) and never reaches the browser. Insert only:
+>    `AGSURJOBS_API_KEY` (GET + POST on `applicants.applicants`, GET on the `core` pick-list tables) and never reaches the browser. Insert only:
 >    the function returns `{ ok }` or an error, never an applicant; it refuses a person already in the registry
 >    (same surname, first name and birthdate). No rate limit, like `/data-entry`: anyone with the link can add
 >    jobseekers (never read them).
